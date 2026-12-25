@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Starfarer's Charter — Open Space &amp; Fleet Battles</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Live 2D Space & Fleet Combat Canvas -->
+    <canvas id="spaceCanvas" aria-label="Starfarer's Charter Space View"></canvas>
+
+    <!-- Heads-Up Display -->
+    <div id="hud" class="hud">
+      <!-- Top Status Bar -->
+      <header class="hud-top">
+        <div class="hud-group hud-location">
+          <span id="hudSectorBadge" class="sector-pill">Vespera Reach</span>
+          <span id="hudRankBadge" class="rank-pill">Free Captain</span>
+        </div>
+
+        <div class="hud-group hud-resources">
+          <div class="stat-chip" title="Credits">
+            <span class="stat-label">CR</span>
+            <span id="hudCredits" class="stat-val mono">600</span>
+          </div>
+          <div class="stat-chip" title="Glory">
+            <span class="stat-label">GLORY</span>
+            <span id="hudGlory" class="stat-val mono">0</span>
+          </div>
+          <div class="stat-chip" title="Active Fleet">
+            <span class="stat-label">FLEET</span>
+            <span id="hudFleetCount" class="stat-val mono">1/4</span>
+          </div>
+        </div>
+
+        <div class="hud-group hud-vitals">
+          <div class="vital-wrap" title="Flagship Hull">
+            <span class="vital-label">HULL</span>
+            <div class="vital-bar">
+              <div id="hudHullFill" class="vital-fill hull" style="width: 100%"></div>
+            </div>
+            <span id="hudHullText" class="vital-num mono">100/100</span>
+          </div>
+          <div class="vital-wrap" title="Flagship Shield">
+            <span class="vital-label">SHLD</span>
+            <div class="vital-bar">
+              <div id="hudShieldFill" class="vital-fill shield" style="width: 100%"></div>
+            </div>
+            <span id="hudShieldText" class="vital-num mono">60/60</span>
+          </div>
+          <div class="speed-chip" title="Ship Speed">
+            <span id="hudSpeed" class="mono">0</span><span class="unit">u/s</span>
+          </div>
+        </div>
+
+        <div class="hud-group hud-utils">
+          <button id="btnMute" class="icon-btn" type="button" aria-label="Toggle Sound" title="Toggle Sound (M)">
+            <span id="muteIcon">🔊</span>
+          </button>
+          <button id="btnMenu" class="icon-btn" type="button" aria-label="Menu" title="Menu (Esc)">☰</button>
+        </div>
+      </header>
+
+      <!-- Active Target Info -->
+      <aside id="hudTargetCard" class="hud-target hidden" aria-live="polite">
+        <div class="target-header">
+          <span id="hudTargetName" class="target-name">Corsair Raider</span>
+          <span id="hudTargetFaction" class="target-faction">Corsairs</span>
+          <span id="hudTargetDist" class="target-dist mono">320u</span>
+        </div>
+        <div class="target-bars">
+          <div class="vital-bar compact">
+            <div id="hudTargetShieldFill" class="vital-fill shield" style="width: 100%"></div>
+          </div>
+          <div class="vital-bar compact">
+            <div id="hudTargetHullFill" class="vital-fill danger" style="width: 100%"></div>
+          </div>
+        </div>
+        <div class="target-footer">
+          <span id="hudTargetStats" class="target-stats mono">H 80 · S 40</span>
+          <div class="target-actions">
+            <button id="btnFocusFire" class="mini-btn" type="button">Focus</button>
+            <button id="btnCycleTarget" class="mini-btn" type="button">Next</button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Event Ticker -->
+      <div id="hudTicker" class="hud-ticker" aria-live="polite"></div>
+
+      <!-- Contextual Prompts -->
+      <div class="hud-prompts">
+        <button id="promptLand" class="prompt-btn land-prompt hidden" type="button">
+          <span class="key-hint">E</span>
+          <span>Land · <strong id="promptLandName">Port Calyx</strong></span>
+        </button>
+
+        <button id="promptGate" class="prompt-btn gate-prompt hidden" type="button">
+          <span class="key-hint">E</span>
+          <span>Jump Gate · <strong id="promptGateName">Aurelia</strong></span>
+        </button>
+
+        <div id="promptSkirmish" class="skirmish-prompt hidden">
+          <div id="promptSkirmishTitle" class="skirmish-title">Skirmish Detected</div>
+          <div class="skirmish-actions">
+            <button id="btnJoinSideA" class="prompt-btn join-btn" type="button">Join Guild</button>
+            <button id="btnJoinSideB" class="prompt-btn join-btn alt" type="button">Join Corsairs</button>
+          </div>
+        </div>
+
+        <div id="hudBattleBar" class="battle-bar hidden">
+          <span id="hudBattleStatus" class="battle-status">Battle Active</span>
+          <div class="battle-actions">
+            <button id="btnBattleFocus" class="mini-btn accent" type="button">Focus Target</button>
+            <button id="btnBattleRetreat" class="mini-btn danger" type="button">Retreat</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Controls: Virtual Joystick + Action & Navigation Buttons -->
+      <footer class="hud-bottom">
+        <div id="touchJoystick" class="joystick-zone" aria-label="Flight Joystick">
+          <div id="joystickBase" class="joystick-base">
+            <div id="joystickKnob" class="joystick-knob"></div>
+          </div>
+        </div>
+
+        <div class="hud-controls-right">
+          <div class="combat-btns">
+            <button id="btnThrust" class="action-btn thrust-btn" type="button">THRUST</button>
+            <button id="btnFire" class="action-btn fire-btn" type="button">FIRE</button>
+            <button id="btnInteract" class="action-btn interact-btn" type="button" disabled>LAND</button>
+          </div>
+          <div class="nav-btns">
+            <button id="btnChart" class="nav-btn" type="button">Chart <span class="kbd">Tab</span></button>
+            <button id="btnFleet" class="nav-btn" type="button">Fleet <span class="kbd">F</span></button>
+            <button id="btnLog" class="nav-btn" type="button">Log <span class="kbd">L</span></button>
+          </div>
+        </div>
+      </footer>
+    </div>
+
+    <!-- Full-Screen Planet Interface Overlay -->
+    <div id="planetOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Planet Interface"></div>
+
+    <!-- Chart / Fleet / Log / Menu Overlay -->
+    <div id="panelOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Ship Systems Panel"></div>
+
+    <!-- Persistent Continue-Gated Result / Encounter / Disabled Modal -->
+    <div id="resultModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
+      <div class="modal-card" id="resultModalCard">
+        <div class="modal-header">
+          <span id="resultBadge" class="modal-badge">EVENT</span>
+          <h2 id="resultTitle" class="modal-title">Transmission</h2>
+          <p id="resultSpeaker" class="modal-speaker hidden"></p>
+        </div>
+        <div id="resultBody" class="modal-body"></div>
+        <div id="resultDeltas" class="modal-deltas hidden"></div>
+        <div id="resultChoices" class="modal-choices hidden"></div>
+        <div class="modal-footer">
+          <button id="btnResultContinue" class="primary-btn" type="button">Continue</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Warp Transition Overlay -->
+    <div id="warpOverlay" class="warp-overlay hidden" aria-hidden="true">
+      <div class="warp-streaks"></div>
+      <div class="warp-content">
+        <div class="warp-ring"></div>
+        <div id="warpLabel" class="warp-label">Engaging Jump Drive...</div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
